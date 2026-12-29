@@ -78,6 +78,13 @@ button{min-height:44px}
   .game:hover,button:hover{transform:none;box-shadow:none}
 }
 
+
+.ttt-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;width:min(100%,330px);margin:4px auto}
+.ttt-cell{aspect-ratio:1;background:#211a2d;border:1px solid #49345f;border-radius:14px;color:#f7f1ff;font-size:clamp(34px,10vw,52px);font-weight:800;display:grid;place-items:center;padding:0;min-height:0}
+.ttt-cell.x{color:#c084fc}.ttt-cell.o{color:#4ade80}
+.ttt-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%}
+.ttt-controls select{background:#211a2d;border:1px solid #49345f;color:white;border-radius:10px;padding:10px;font:600 14px Manrope}
+
 </style>
 </head>
 <body>
@@ -90,6 +97,7 @@ button{min-height:44px}
 <article class="game"><div class="game-icon">🧠</div><h3>Тренировка памяти</h3><p>Открывай карточки и находи одинаковые пары. Проверь свою память.</p><div class="game-foot"><span class="pill">Память</span><button onclick="openGame('memory')">Играть</button></div></article>
 <article class="game"><div class="game-icon">⌨️</div><h3>Скорость печати</h3><p>Напечатай предложенную фразу без ошибок и узнай свою скорость.</p><div class="game-foot"><span class="pill">Слова</span><button onclick="openGame('typing')">Играть</button></div></article>
 <article class="game"><div class="game-icon">➗</div><h3>Математический блиц</h3><p>Решай примеры на время. Сколько правильных ответов успеешь дать?</p><div class="game-foot"><span class="pill">Мышление</span><button onclick="openGame('math')">Играть</button></div></article>
+<article class="game"><div class="game-icon">⭕</div><h3>Крестики-нолики</h3><p>Сразись с компьютером. Выбирай уровень сложности и попробуй победить бота.</p><div class="game-foot"><span class="pill">Логика</span><button onclick="openGame('ttt')">Играть</button></div></article>
 </section>
 <section class="leader"><div class="leader-top"><div><h2>🏆 Таблица рекордов</h2><small>Личные результаты на этом устройстве</small></div><button class="secondary" onclick="resetScores()">Сбросить</button></div><div class="scores" id="scores"><div class="empty">Сыграй в любую игру — здесь появятся твои рекорды.</div></div></section>
 </main><footer>ReflexZone © 2026 · Тренируй свой мозг каждый день</footer>
@@ -97,7 +105,7 @@ button{min-height:44px}
 <script>
 const $=id=>document.getElementById(id);let timer=null,started=0,tries=0,matched=0,first=null,lock=false,mathCount=0,mathCorrect=0;
 const phrases=['Быстрая лиса перепрыгнула через сонную собаку','Каждая секунда тренировки делает тебя лучше','Сложные задачи требуют спокойствия и внимания','Сегодня отличный день чтобы установить рекорд'];
-function openGame(type){clearTimeout(timer);$('modal').classList.add('open');if(type==='reaction')reactionStart();if(type==='memory')memoryStart();if(type==='typing')typingStart();if(type==='math')mathStart()}
+function openGame(type){clearTimeout(timer);$('modal').classList.add('open');if(type==='reaction')reactionStart();if(type==='memory')memoryStart();if(type==='typing')typingStart();if(type==='math')mathStart();if(type==='ttt')tttStart()}
 function closeGame(){clearTimeout(timer);$('modal').classList.remove('open')}
 function area(html){$('gameArea').innerHTML=html}
 function save(name,score,unit){let a=JSON.parse(localStorage.rzScores||'[]');a.push({name,score,unit,date:Date.now()});localStorage.rzScores=JSON.stringify(a);let n=+(localStorage.rzPlayed||0)+1;localStorage.rzPlayed=n;render()}
@@ -112,6 +120,64 @@ function typingStart(){let phrase=phrases[Math.floor(Math.random()*phrases.lengt
 function mathStart(){mathCount=0;mathCorrect=0;nextMath()}
 function nextMath(){if(mathCount>=10){let score=mathCorrect*100;save('Математический блиц',score,'очков');area('<div class="big">'+mathCorrect+'/10</div><p>Правильных ответов</p><button onclick="mathStart()">Ещё раунд</button>');return}let a=Math.floor(Math.random()*20)+2,b=Math.floor(Math.random()*20)+1,op=['+','−','×'][Math.floor(Math.random()*3)],ans=op==='+'?a+b:op==='−'?a-b:a*b;area('<p>Пример '+(mathCount+1)+' из 10 · Правильных: '+mathCorrect+'</p><div class="big">'+a+' '+op+' '+b+' = ?</div><input class="field" id="mathInput" type="number" placeholder="Твой ответ"><button onclick="checkMath('+ans+')">Ответить</button><p id="mathMsg">Введи ответ и нажми кнопку.</p>');$('mathInput').focus();$('mathInput').addEventListener('keydown',e=>{if(e.key==='Enter')checkMath(ans)})}
 function checkMath(ans){let input=$('mathInput');if(!input||input.disabled)return;let ok=Number(input.value)===ans;mathCount++;if(ok)mathCorrect++;input.disabled=true;$('mathMsg').textContent=ok?'Верно!':'Неверно. Ответ: '+ans;setTimeout(nextMath,650)}
+
+let tttBoard=Array(9).fill(''),tttOver=false,tttDifficulty='medium',tttBusy=false;
+const tttWins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function tttStart(){
+  tttBoard=Array(9).fill('');tttOver=false;tttBusy=false;tttDifficulty='medium';tttDraw();
+}
+function tttDraw(message='Твой ход — ты играешь за X'){
+  area('<p id="tttStatus">'+message+'</p><div class="ttt-board">'+tttBoard.map((v,i)=>'<button class="ttt-cell '+(v==='X'?'x':v==='O'?'o':'')+'" '+(v||tttOver||tttBusy?'disabled':'')+' onclick="tttMove('+i+')">'+v+'</button>').join('')+'</div><div class="ttt-controls"><select id="tttLevel" aria-label="Сложность" onchange="tttDifficulty=this.value"><option value="easy" '+(tttDifficulty==='easy'?'selected':'')+'>Лёгкий бот</option><option value="medium" '+(tttDifficulty==='medium'?'selected':'')+'>Средний бот</option><option value="hard" '+(tttDifficulty==='hard'?'selected':'')+'>Сложный бот</option></select><button class="secondary" onclick="tttStart()">Новая игра</button></div><p>Победи бота, собрав три X в ряд.</p>');
+}
+function tttWinner(board){
+  for(const line of tttWins){const [a,b,c]=line;if(board[a]&&board[a]===board[b]&&board[a]===board[c])return board[a]}
+  return board.every(Boolean)?'draw':null;
+}
+function tttMove(i){
+  if(tttOver||tttBusy||tttBoard[i])return;
+  tttBoard[i]='X';
+  let result=tttWinner(tttBoard);
+  if(result){tttFinish(result);return}
+  tttBusy=true;tttDraw('Бот думает…');
+  setTimeout(()=>{
+    const move=tttChooseMove();
+    if(move!==-1)tttBoard[move]='O';
+    tttBusy=false;result=tttWinner(tttBoard);
+    if(result){tttFinish(result);return}
+    tttDraw('Твой ход — ты играешь за X');
+  },350);
+}
+function tttChooseMove(){
+  const empty=tttBoard.map((v,i)=>v?null:i).filter(v=>v!==null);
+  if(!empty.length)return -1;
+  if(tttDifficulty==='easy')return empty[Math.floor(Math.random()*empty.length)];
+  if(tttDifficulty==='medium'){
+    for(const mark of ['O','X'])for(const i of empty){tttBoard[i]=mark;const win=tttWinner(tttBoard)===mark;tttBoard[i]='';if(win)return i}
+    if(!tttBoard[4])return 4;
+    const corners=[0,2,6,8].filter(i=>!tttBoard[i]);if(corners.length)return corners[Math.floor(Math.random()*corners.length)];
+    return empty[Math.floor(Math.random()*empty.length)];
+  }
+  let best=-Infinity,bestMove=empty[0];
+  for(const i of empty){tttBoard[i]='O';const score=tttMinimax(tttBoard,false,0);tttBoard[i]='';if(score>best){best=score;bestMove=i}}
+  return bestMove;
+}
+function tttMinimax(board,maximizing,depth){
+  const result=tttWinner(board);
+  if(result==='O')return 10-depth;if(result==='X')return depth-10;if(result==='draw')return 0;
+  let best=maximizing?-Infinity:Infinity;
+  for(let i=0;i<9;i++)if(!board[i]){board[i]=maximizing?'O':'X';const score=tttMinimax(board,!maximizing,depth+1);board[i]='';best=maximizing?Math.max(best,score):Math.min(best,score)}
+  return best;
+}
+function tttFinish(result){
+  tttOver=true;
+  const message=result==='X'?'Ты победил! 🎉':result==='O'?'Бот победил. Попробуешь ещё?':'Ничья!';
+  if(result==='X')save('Крестики-нолики',300,'очков');
+  else if(result==='draw')save('Крестики-нолики',100,'очков');
+  else save('Крестики-нолики',1,'очков');
+  tttDraw(message);
+  $('tttStatus').style.color=result==='X'?'#4ade80':result==='O'?'#f0abfc':'#c084fc';
+}
+
 render();
 </script>
 </body></html>
